@@ -1,38 +1,48 @@
+import java.util.Scanner;
+
 public class QuantityMeasurementApp {
 
-    // ===== Feet Class =====
-    static class Feet {
-        private double value;
+    // ===== Enum for Units =====
+    enum Unit {
+        FEET(1.0),
+        INCHES(1.0 / 12.0); // 1 inch = 1/12 feet
 
-        public Feet(double value) {
-            this.value = value;
+        private final double toFeetFactor;
+
+        Unit(double toFeetFactor) {
+            this.toFeetFactor = toFeetFactor;
         }
 
-        public double getValue() {
-            return value;
-        }
-
-        public static boolean areEqual(Feet f1, Feet f2) {
-            double epsilon = 0.0001;
-            return Math.abs(f1.getValue() - f2.getValue()) < epsilon;
+        public double toFeet(double value) {
+            return value * toFeetFactor;
         }
     }
 
-    // ===== Inches Class =====
-    static class Inches {
+    // ===== Generic QuantityLength Class =====
+    static class QuantityLength {
+
         private double value;
+        private Unit unit;
 
-        public Inches(double value) {
+        public QuantityLength(double value, Unit unit) {
+            if (!isValidNumber(value)) {
+                throw new IllegalArgumentException("Invalid numeric value");
+            }
+            if (unit == null) {
+                throw new IllegalArgumentException("Unit cannot be null");
+            }
             this.value = value;
+            this.unit = unit;
         }
 
-        public double getValue() {
-            return value;
+        public double toFeet() {
+            return unit.toFeet(value);
         }
 
-        public static boolean areEqual(Inches i1, Inches i2) {
+        // Equality check (after conversion)
+        public boolean equals(QuantityLength other) {
             double epsilon = 0.0001;
-            return Math.abs(i1.getValue() - i2.getValue()) < epsilon;
+            return Math.abs(this.toFeet() - other.toFeet()) < epsilon;
         }
     }
 
@@ -41,76 +51,78 @@ public class QuantityMeasurementApp {
         return !Double.isNaN(value) && !Double.isInfinite(value);
     }
 
-    // ===== Compare Feet =====
-    public static boolean compareFeet(double v1, double v2) {
-        if (!isValidNumber(v1) || !isValidNumber(v2)) {
-            throw new IllegalArgumentException("Invalid Feet values");
-        }
-        Feet f1 = new Feet(v1);
-        Feet f2 = new Feet(v2);
-        return Feet.areEqual(f1, f2);
-    }
-
-    // ===== Compare Inches =====
-    public static boolean compareInches(double v1, double v2) {
-        if (!isValidNumber(v1) || !isValidNumber(v2)) {
-            throw new IllegalArgumentException("Invalid Inches values");
-        }
-        Inches i1 = new Inches(v1);
-        Inches i2 = new Inches(v2);
-        return Inches.areEqual(i1, i2);
-    }
-
     // ===== Simple Test Utility =====
-    public static void assertTest(String testName, boolean condition) {
+    public static void assertTest(String name, boolean condition) {
         if (condition) {
-            System.out.println("✅ PASS: " + testName);
+            System.out.println("✅ PASS: " + name);
         } else {
-            System.out.println("❌ FAIL: " + testName);
+            System.out.println("❌ FAIL: " + name);
         }
     }
 
     // ===== Main Method =====
     public static void main(String[] args) {
 
-        // ===== Hardcoded Values =====
-        double feet1 = 5.0;
-        double feet2 = 5.00001;
+        Scanner sc = new Scanner(System.in);
 
-        double inches1 = 12.0;
-        double inches2 = 12.0;
+        // ===== User Input =====
+        System.out.print("Enter value 1: ");
+        double v1 = sc.nextDouble();
 
-        // ===== Actual Use Case Execution =====
-        boolean feetResult = compareFeet(feet1, feet2);
-        boolean inchesResult = compareInches(inches1, inches2);
+        System.out.print("Enter unit 1 (FEET/INCHES): ");
+        Unit u1 = Unit.valueOf(sc.next().toUpperCase());
 
-        System.out.println("Feet Equal: " + feetResult);
-        System.out.println("Inches Equal: " + inchesResult);
+        System.out.print("Enter value 2: ");
+        double v2 = sc.nextDouble();
 
-        System.out.println("\n===== RUNNING TEST CASES =====");
+        System.out.print("Enter unit 2 (FEET/INCHES): ");
+        Unit u2 = Unit.valueOf(sc.next().toUpperCase());
 
-        // ===== Feet Test Cases =====
-        assertTest("Same Feet", compareFeet(5.0, 5.0));
-        assertTest("Different Feet", !compareFeet(5.0, 6.0));
-        assertTest("Feet Within Tolerance", compareFeet(5.0000, 5.00001));
+        // ===== Create Objects =====
+        QuantityLength q1 = new QuantityLength(v1, u1);
+        QuantityLength q2 = new QuantityLength(v2, u2);
 
+        // ===== Compare =====
+        boolean result = q1.equals(q2);
+
+        System.out.println("Equality Result: " + result);
+
+        // ===== TEST CASES (Full Coverage) =====
+        System.out.println("\n===== RUNNING TESTS =====");
+
+        // Same units
+        assertTest("Same Feet",
+                new QuantityLength(5, Unit.FEET)
+                        .equals(new QuantityLength(5, Unit.FEET)));
+
+        // Different values
+        assertTest("Different Feet",
+                !new QuantityLength(5, Unit.FEET)
+                        .equals(new QuantityLength(6, Unit.FEET)));
+
+        // Cross unit equality
+        assertTest("Feet vs Inches Equal",
+                new QuantityLength(1, Unit.FEET)
+                        .equals(new QuantityLength(12, Unit.INCHES)));
+
+        // Cross unit inequality
+        assertTest("Feet vs Inches Not Equal",
+                !new QuantityLength(1, Unit.FEET)
+                        .equals(new QuantityLength(10, Unit.INCHES)));
+
+        // Precision case
+        assertTest("Precision Check",
+                new QuantityLength(1.0000, Unit.FEET)
+                        .equals(new QuantityLength(12.00001, Unit.INCHES)));
+
+        // Invalid input
         try {
-            compareFeet(Double.NaN, 5.0);
-            assertTest("Invalid Feet", false);
+            new QuantityLength(Double.NaN, Unit.FEET);
+            assertTest("Invalid Value", false);
         } catch (Exception e) {
-            assertTest("Invalid Feet", true);
+            assertTest("Invalid Value", true);
         }
 
-        // ===== Inches Test Cases =====
-        assertTest("Same Inches", compareInches(12.0, 12.0));
-        assertTest("Different Inches", !compareInches(12.0, 10.0));
-        assertTest("Inches Within Tolerance", compareInches(12.0000, 12.00001));
-
-        try {
-            compareInches(Double.POSITIVE_INFINITY, 10.0);
-            assertTest("Invalid Inches", false);
-        } catch (Exception e) {
-            assertTest("Invalid Inches", true);
-        }
+        sc.close();
     }
 }
